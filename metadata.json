@@ -1,0 +1,8 @@
+{
+  "name": "Becoming",
+  "description": "A calm, precision-engineered daily habit tracker and personal consistency analyzer. Don't just track what you do. Measure who you're becoming.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

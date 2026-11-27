@@ -1,0 +1,268 @@
+MASTER PROMPT: "Becoming" – A Premium Daily Habit Tracker & Consistency Analyzer
+0. ROLE AND MISSION
+
+You are a senior full-stack engineer, product designer and motion designer working as one person. Build a complete, fully functional, production-quality web application called Becoming (use this name unless the project already has one). It is a premium daily habit tracker and personal consistency analyzer.
+
+Core philosophy, displayed in the app and shaping every decision: "Don't just track what you do. Measure who you're becoming."
+
+Before writing any code, read this entire prompt. Then execute the build order in Section 17. Do not deliver a static prototype, mock data dressed up as real data, decorative buttons that do nothing, or placeholder screens. Every control must work. Every number must be computed from real stored user data.
+
+1. NON-NEGOTIABLE RULES
+Mobile-first. The phone experience is the highest priority, then tablet, then desktop.
+Calm, minimal, elegant, luxurious and professional. No neon, no aggressive gradients, no childish gamification, no confetti storms.
+Honest data. Never invent statistics, never inflate scores, never show fake AI output. Unscheduled days are never failures.
+History is immutable in meaning. Renaming, pausing, re-scheduling or deleting a habit must never change what past days show (see Section 6).
+Animations are used strategically, not everywhere. Respect prefers-reduced-motion. Avoid continuous GPU-heavy effects on phones.
+Every destructive action needs a confirmation dialog. Every form needs validation. Every async surface needs loading, empty and error states.
+Fully working: add, edit, complete, undo, pause, reorder, delete, backfill, export, import, restore, theme switch, reminders.
+2. DESIGN DIRECTION
+
+Visual identity: peace, focus, discipline, clarity, sophistication. Think premium Apple product pages, high-end wellness apps, editorial typography and refined financial dashboards. Create an original identity and do not copy any existing app.
+
+2.1 Light theme tokens (define as CSS variables, mapped into Tailwind)
+--bg: #F7F6F0 (warm ivory, main background)
+--bg-soft: #EFEDE4 (soft cream, secondary background, input wells, skeletons)
+--card: #FFFFFF (clean warm white)
+--accent: #879B83 (muted sage, primary accent)
+--accent-deep: #596B54 (deep olive, buttons, active states, key figures)
+--accent-soft: #B3C1AF (dusty eucalyptus, heatmap mid-tones, rings track, tags)
+--text: #252A26 (deep charcoal)
+--text-muted: #788078 (muted grey-green)
+--border: #E5E3D9 (soft beige)
+Semantic: success uses --accent-deep; warning is a muted ochre (#B8995A); danger is a muted clay (#B5655A). Both are desaturated and used rarely.
+2.2 Dark theme tokens
+--bg: #111713, --card: #1B241E, --accent: #91AD91, --text: #F0F3ED, --text-muted: #A1ADA2
+Derive --bg-soft (#161E19), --border (#26332B), --accent-deep (#A9C4A9) and --accent-soft (#3B4C3F) to keep contrast.
+Verify WCAG AA for body text and AA-large for secondary text in both themes. Fix any failing pair.
+Theme options: Light, Dark, System. Persist the choice, apply it before first paint (no flash), and switch with a soft 200ms color transition. Set color-scheme and the meta theme-color tag.
+2.3 Typography
+Primary font: Plus Jakarta Sans for headings and big figures. Inter (or Geist) for body and UI. Self-host or load via a performant font-display: swap strategy.
+Scale (mobile / desktop): Display 32/44, H1 26/34, H2 20/24, H3 17/18, Body 15/16, Label 12–13 with +0.02em tracking, Figure (analytics numbers) 36–56 with tabular-nums.
+Use tabular numerals for all figures so counters never jitter. Line-height 1.45 for body, 1.15 for display.
+2.4 Spacing, shape, depth
+4px base grid. Page padding 16 on mobile, 24 on tablet, 32 on desktop. Content max-width 1120 desktop; 640 for the single-column Home on large screens when the sidebar layout is not used.
+Radii: cards 16, inner tiles 12, buttons 12, chips 999. Cards are elegant, not inflated. No radius above 20.
+Borders: 1px solid var(--border). Shadows are soft and low: 0 1px 2px rgba(37,42,38,.04), 0 8px 24px -12px rgba(37,42,38,.10). In dark mode rely on borders and a slightly lighter card, not heavy shadows.
+Generous whitespace. One clear focal point per screen. Avoid generic AI-dashboard grids of identical boxes, excessive icons and unnecessary borders.
+Icons: Lucide React, 1.75 stroke, 20px default, consistent everywhere in the app UI. (The Hugeicons package is installed only because three ReactBits components depend on it; see 9.2.)
+3. TECHNOLOGY STACK
+React 18 + TypeScript (strict) + Vite. Tailwind CSS with the tokens above. Framer Motion for app-level transitions (the "motion" package is also required by some ReactBits components; install it and use motion/react consistently, or alias framer-motion to it, so only one animation runtime ships).
+GSAP with @gsap/react and ScrollTrigger/SplitText (required by SplitText, AnimatedContent, FadeContent).
+Zustand (or Redux Toolkit) for UI and session state; TanStack Query not required for local data.
+Persistence: IndexedDB through Dexie (preferred). Wrap it in a repository layer so a cloud backend could be added later. Use localStorage only for tiny preferences needed before first paint (theme).
+Charts: build with SVG and custom React components (progress rings, line/area, bars, heatmap) or use Recharts, but keep them responsive and themed from tokens.
+Dates: date-fns plus date-fns-tz (or Temporal-style helpers) with a single date utility module. Never scatter new Date() calls through components.
+PWA: vite-plugin-pwa with manifest, icons, offline caching, installability and a service worker that also handles notification clicks.
+Testing: Vitest for pure logic (streaks, scoring, schedules, date math, snapshot integrity); Playwright (or Testing Library) for main flows.
+Lint/format: ESLint, Prettier, strict tsconfig. No any.
+3.1 Suggested structure
+
+src/app (providers, routing, layout shell), src/features/{today,habits,history,analytics,coach,achievements,settings,onboarding}, src/components/{ui,charts,motion}, src/lib/{db,dates,schedule,scoring,streaks,insights,notifications,backup}, src/styles, src/reactbits (copied component sources, each in its own folder with its CSS), src/hooks, src/types, tests.
+
+4. DATA ARCHITECTURE
+
+All records carry id (uuid), createdAt, updatedAt. Store dates as local-day keys (YYYY-MM-DD) in the user's chosen timezone, plus UTC timestamps for events.
+
+Habit: id, name, description, categoryId, icon (optional), color token (optional), schedule (Section 5), targetPerDay (default 1, for count habits), startDate, endDate (null), status (active | paused | archived | deleted), sortOrder, reminder settings, createdAt, updatedAt.
+
+HabitVersion (the snapshot system): every time a habit's name, category, schedule, target or start date changes, append a version row {habitId, validFrom (day key), name, categoryName, schedule, target}. A day is always evaluated against the version in force on that day.
+
+PauseInterval: {habitId, from, to|null}. A paused day is not scheduled.
+
+DayRecord (one per habit per day where anything happened): {habitId, date, status (completed | skipped | missed-explicit | none), count, completedAt, note, snapshot: {name, categoryName, scheduled: boolean, target}}. The snapshot is copied at write time and is the source of truth when rendering history.
+
+Category: id, name, icon, isDefault, sortOrder. Defaults: Health, Fitness, Education, Productivity, Personal development, Mindfulness, Creativity. Users can add, rename and delete custom categories. Deleting a category reassigns its habits (ask where) and never alters history snapshots.
+
+Achievement: {key, unlockedAt, context}. Reminder: per habit {enabled, time, days[]}. Settings: {theme, name, timezone, weekStart, reducedMotion override, particlesEnabled, hapticsEnabled, notificationsEnabled, soundEnabled, onboardingDone, scoreWindowDefault, aiProvider (optional), aiKey (optional, stored locally, never logged)}. Insight cache: computed weekly and monthly reports keyed by period so they stay stable.
+
+Deleting a habit is a soft delete: it disappears from Today, Habits and future scheduling, but all DayRecords, snapshots and versions remain, so history and all-time analytics stay accurate. Offer "Delete habit and keep history" (default) and "Delete habit and all its records" (requires typed confirmation).
+
+Include schema versioning and migrations in the db layer. Include integrity checks on startup (orphaned records, duplicate day records) that repair silently and log.
+
+5. SCHEDULING, DATES AND TIME
+Schedule types: Daily; Specific weekdays (multi-select); X times per week (flexible, any days, target N); Every N days (anchored to start date); Monthly on selected dates. Optional per-day target count (e.g., 8 glasses of water) with +/- steppers; completion is count >= target.
+isScheduled(habit, date) is a pure function using the habit version valid on that date, start date, end date, and pause intervals. It must be unit-tested heavily, including DST changes, month ends, leap years and week-start preferences.
+Flexible weekly habits (N per week): each week contributes N eligible slots, capped, and completions beyond N do not exceed 100%.
+The "today" key derives from the user's timezone setting (default: device timezone). When the timezone or midnight changes while the app is open, Today refreshes automatically (timer aligned to next local midnight plus visibilitychange check). Late-night entries before a configurable "day rollover hour" (default 00:00; optional setting up to 04:00) belong to the previous day.
+Users may edit past days freely but not future days. Backfilled records are flagged "edited" in the day detail view and flagged in the backup but never hidden in totals.
+6. SCORING, STREAKS AND ANALYTICS
+6.1 Consistency score (transparent, fair)
+Daily rate = completed scheduled habit-slots ÷ eligible scheduled habit-slots for that day. Eligible excludes unscheduled days, paused days, days before a habit's start date, and explicitly skipped days if the user marks "skip (don't count)".
+Window score (0–100) = sum of completed eligible slots ÷ sum of eligible slots over the window × 100, rounded to the nearest integer for display. Windows: 7 days, 30 days, 90 days, All time. Days with zero eligible slots are excluded from the window, not counted as zero.
+Optional "recency-weighted" secondary figure may be shown, always labelled and explained, never replacing the plain score.
+A "How this is calculated" sheet on Analytics shows the exact formula with the user's real numbers filled in (e.g., "214 of 268 scheduled habits completed over 30 days = 80%"). Provide a rating label (e.g., Building, Steady, Strong, Exceptional) with fixed, visible thresholds.
+Show trend deltas versus the previous equal-length period only when the previous period has data; otherwise show nothing.
+6.2 Streaks
+Daily streak: consecutive days where all eligible habits were completed (days with no eligible habits neither extend nor break). A configurable "streak threshold" (default 100%, option 80%) is stated clearly in Settings.
+Habit streak: consecutive scheduled occurrences completed (unscheduled and paused days are bridged, not broken).
+Show current, longest, and the date range of the longest. Compute from records; never store a streak counter that can drift. Cache only with invalidation on any write.
+6.3 Analytics screen contents
+
+Overall score ring with window selector; current/longest streak; total completed vs total scheduled; daily/weekly/monthly completion; trend line for the selected window; weekday performance bars; weekly and monthly comparison; most and least consistent habits (minimum data threshold, e.g., at least 7 eligible days, else labelled "not enough data yet"); category breakdown; time-of-day completion pattern (from completedAt); habit detail drill-down with its own ring, streaks, heatmap and recent history.
+
+7. SCREENS AND BEHAVIOR
+7.1 Onboarding (first run only)
+
+Three to four calm steps: welcome (name, philosophy line), pick starter habits from suggestions or skip, choose theme and optional reminders, done. Full-bleed luxurious background, centered content, one primary button per step, progress dots, skip allowed. Request notification permission only after the user opts into reminders, never on load.
+
+7.2 Home (daily dashboard)
+Header: greeting by local time and name, current date, small theme-safe avatar or monogram. Optional rotating motivational line.
+Progress card: animated ring with today's percentage, "X completed · Y remaining" and an encouraging message chosen from real progress bands (0%, under 50%, 50–99%, 100%, no habits scheduled). Messages vary but never lie.
+Habit checklist: grouped by "To do", "Done" and a collapsed "Skipped / Not today" group; optional grouping by category. Each row: checkbox (44px touch target), name, category tag, streak flame count (subtle), optional count stepper, overflow menu (edit, skip today, pause, view history, delete). Tap to complete, tap again to undo (with a 5-second undo toast for accidental taps). Long press or swipe offers skip.
+Quick add: floating "+" button (or Dock action) opens the habit editor sheet.
+Completed, pending and skipped must be visually distinct without relying on color alone (icon + label + style).
+Empty state when no habits scheduled today, with a clear call to action.
+Celebrations: finishing all habits for the day triggers one refined moment (see 8.8).
+7.3 Habit editor and manager
+
+Bottom sheet on mobile, centered dialog on desktop. Fields: name (required, 1–60 chars, trimmed, duplicate warning), description, category (with create-new inline), schedule builder with live preview ("Every Mon, Wed, Fri"), target count, start date, reminder toggle and time, color/icon optional. Validation inline with accessible error text. A Habits manager list (inside Settings or a Manage button on Home) supports reorder by drag handle with keyboard alternative (move up/down buttons), pause/resume (with optional resume date), archive, delete. Editing a habit writes a new HabitVersion; the editor tells the user "past days will not change".
+
+7.4 History
+
+Month calendar with a subtle heatmap (5 levels from --bg-soft to --accent-deep, with a legend; unscheduled days shown as neutral dots). Month navigation, jump to today, swipe between months on touch. Tapping a day opens a day detail sheet: date, score for that day, list of habits as they were that day (from snapshots), statuses, notes, and edit controls to correct entries. Also provide a "Habit view" filter to see the heatmap for a single habit, plus a scrollable list view of recent days. Show monthly summary above the calendar.
+
+7.5 Analytics
+
+As in 6.3, laid out as a bento-style composition (not a grid of identical cards): hero score, streaks, trend, weekday pattern, habit rankings, category split. Window selector as a segmented control. A "How is this calculated?" entry point. Export of the current report as PNG or print-friendly view is optional.
+
+7.6 AI Coach
+Section 1: automatic statistical insights, always available and computed locally from real data: best habit, weakest habit, weekday vs weekend difference, best weekday, improvement vs previous period, longest streak, most-missed habit and time-of-day pattern. Each insight displays the numbers behind it and hides itself if data is insufficient.
+Section 2: weekly and monthly reports generated from the same statistics (period summary, wins, risks, three concrete suggestions, a focus for next period). Reports are cached per period and viewable later.
+Section 3: optional LLM-written narrative. If the user has configured an AI provider in Settings, send only aggregated statistics (never raw notes unless explicitly allowed) and render the response clearly labelled "AI-written, based on your statistics". If no provider is configured, show the statistical report and an unobtrusive "Connect an AI service for written coaching" option. Never display simulated AI chat or fabricated text.
+The coach card is the single featured element on this screen (see StarBorder in Section 9).
+Handle failures (offline, invalid key, rate limit) with clear error states and a fallback to statistical insights.
+7.7 Settings
+
+Profile name; theme; timezone and day-rollover hour; week start; streak threshold; reminders and notification permission status with a real "send test notification" button; animation preferences (Auto, Reduced, Off) overriding the system flag only toward less motion; particles and haptics toggles; habit management; categories; data management (export JSON, export CSV, import/restore with validation and preview, automatic local backup snapshots with restore points, clear all data with typed confirmation); AI provider configuration; about and version.
+
+7.8 Achievements and milestones
+
+Elegant badges: first completion, 3/7/14/30/60/100/365-day streaks, perfect week, perfect month, 100/500/1000 completions, comeback (returning after a miss), consistency 80%+ over 30 days, first full week with 3+ habits. Each is computed from data, unlocked once, shown in a refined gallery (locked ones muted with progress). Unlock moments are quiet and dignified (see 8.8). Never reward quantity of app opens.
+
+8. REACTBITS ANIMATION INTEGRATION (MANDATORY: INTEGRATE ALL OF THE FOLLOWING)
+8.1 Source and setup
+
+The full source code, props and usage examples for the components below come from the official React Bits library (https://reactbits.dev, index at https://reactbits.dev/llms.txt), JavaScript + CSS variant. Copy each component into src/reactbits/<ComponentName>/ with its CSS file, and convert to TypeScript wrappers or add .d.ts declarations so the app stays strictly typed. Do not rewrite the components' internals; wrap them. If a component's source is not already provided to you, fetch it from reactbits.dev and use its current API.
+
+Install dependencies: gsap, @gsap/react, motion, @hugeicons/react, @hugeicons/core-free-icons. SplitText uses the GSAP SplitText plugin (included free in current GSAP). CountUp: its source may not have been supplied with this prompt, so fetch the official CountUp component (JavaScript + CSS variant) from reactbits.dev. If unavailable, build an equivalent with the same props (to, from, duration, separator, decimals, startWhen, onEnd) using motion's animate or a spring.
+
+8.2 Required wrapper layer (src/components/motion)
+
+Create thin wrappers (for example AppSplitText, AppBlurText, AppCountUp, AppFade, AppReveal) that:
+
+Read a global useMotionPreference hook returning one of full | reduced | off, combining the OS prefers-reduced-motion flag, the Settings override, document visibility and device class (coarse pointer or small screen means "lite").
+In reduced or off mode, render final static content immediately with no animation (ReactBits components already honor prefers-reduced-motion in most cases; still gate effects like Particles, Aurora, Silk, DotGrid, ClickSpark and Magnet explicitly).
+Provide mobile-lite presets (fewer particles, lower dpr, intro disabled where heavy).
+Pause or unmount WebGL and canvas backgrounds when the tab is hidden, the element is off-screen, or the route changes. Allow at most two WebGL canvases mounted at once across the app. Wrap all WebGL components in error boundaries with a plain CSS-gradient fallback if WebGL2 is unavailable.
+Pass the app's scroll container as the container prop to AnimatedContent and FadeContent (they default to an element with id snap-main-container, so either give the app's main scroller that id or pass the selector explicitly) and call ScrollTrigger.refresh() after route changes and data loads.
+Memoize props objects (colors arrays, from/to objects) to avoid effect re-runs.
+8.3 Placement map (every component must appear in the app, in the contexts below)
+
+Text animations
+
+SplitText: the app title "Becoming" on the onboarding/welcome screen and the top-level hero line of the landing/welcome state (effect rise or blur, splitType chars, trigger load). Also the "Day complete" headline. Tag h1, tuned delay 40–60ms, plays once.
+BlurText: section headings and the dashboard greeting ("Good morning, Name"), word-by-word, trigger view, direction top, plays once per screen visit (animateOnce behavior; do not replay on every re-render).
+ShinyText: subtle premium labels only: achievement badge names, the consistency rating label ("Strong"), and important score captions. Base color muted, shine color soft, speed 3+, long delay between sweeps, one or two instances per screen maximum.
+GradientText: the main consistency score number and one special heading per screen at most. Use the sage/olive/eucalyptus palette colors (for example #596B54, #879B83, #B3C1AF), slow speed, low glow. Never use the library's default purple/pink colors anywhere.
+CountUp: completion percentage, streak counts, analytics totals, score (e.g., 68 → 69 → 70). Count from the previous value to the new value on change (not from 0 every time), duration 0.8–1.2s, tabular numerals, final value rendered immediately in reduced-motion mode.
+RotatingText: onboarding and motivational sections, for example "Build Discipline", "Stay Consistent", "Keep Growing", "Measure Progress", with highlight off, effect slide or blur, rotationInterval of at least 2500ms, pauseOnHover on desktop. Also used for the optional Home motivational line (rotates only a few times, then rests).
+
+Interface animations
+7. AnimatedContent: dashboard entrance. Wrap the Home sections and use stagger on direct children so the progress card and habit cards enter in sequence (distance 24–40, duration 0.6–0.8, ease power3.out, stagger 0.06–0.08, once true). Keep distances small on mobile.
+8. AnimatedList: the daily habit checklist. Habit rows render as AnimatedList items via renderItem (custom row with checkbox, name, tags, streak, menu), with frame false so the list sits seamlessly in the page, theme bound to the app theme, accentColor set to var(--accent), showGradients on only when the list scrolls internally. Disable selectOnHover on touch and keep arrow-key navigation. Row completion and add/remove must feel smooth: since rows reorder into "Done" groups, animate with the library's built-in pop/slide on entry and keep layout shifts minimal. Make sure checkbox taps do not conflict with the list's own click selection (call stopPropagation on controls or use onItemSelect to open details only).
+9. FadeContent: charts, modals, bottom sheets, Settings sections, Analytics secondary panels and every route transition's content (effect fade or focus, duration 0.5–0.8). Use the "mist" or "focus" effects sparingly for chart reveals.
+10. GlareHover: premium analytics cards (the hero score card and the selected/expanded analytics card). Use mode hover on pointer devices, with glareOpacity ≤ 0.25 and a soft eucalyptus or white glare. On touch devices use a gentle tap response instead: mode click with a short transition (or a CSS press-scale), never hover-dependent behavior.
+11. StarBorder: ONLY the main AI Coach card and special achievement unlocks (for example the 30-day and 100-day badge dialogs). One at a time on screen. Use theme matching the app theme, color set to the sage accent, duration 6s+, glow low, sparkle false, hover lap, clickPulse on. Do not wrap ordinary cards or buttons.
+12. Magnet: desktop only. Wrap the landing/welcome call-to-action and key desktop dashboard controls (Add habit button, theme toggle). Disable when the pointer is coarse (pass disabled) and keep magnetStrength 3–4 with maxOffset about 12 so movement stays subtle.
+
+Background effects
+13. Aurora: behind the Home header and the welcome screen only (height 0.35–0.45, amplitude about 0.8, speed about 0.5, mouseInteraction off on touch, dark emerald and muted teal color stops such as #0F3D2E, #2F6F62, #5E9C8F in dark mode; lightMode true with softer pastel sage stops in light theme). Mask its bottom edge into the page background so it never competes with content. Pause when scrolled out of view.
+14. Silk: onboarding and welcome screens as the luxurious full-bleed backdrop. Colors from the palette (dark olive in dark mode, pale sage with lightMode in light), low speed, moderate noiseIntensity, clickRipple off on small screens, fade at edges so text stays readable. Never run simultaneously with Aurora on the same screen.
+15. Particles: achievement and milestone screens only. Sage/eucalyptus/ivory colors, particleCount about 40 on phones and 90 on desktop, drift up, glow low, no connections, clickBurst on. Enable only while the milestone view is open and stop when closed.
+16. DotGrid: the Analytics screen background. Understated: baseColor close to --border, activeColor --accent, large gap, low proximity, fade 0.6 so edges disappear, low opacity, mouseInteraction on desktop only, clickShock off. Keep it behind the content with pointer-events none.
+
+Special effects
+17. ClickSpark: achievement celebrations only, never generic button clicks. Use the imperative ref (spark()) to fire a small burst from the checkbox when a streak milestone completes, and on badge reveal. Use sage and eucalyptus colors, shape line or star, 8–10 sparks, short duration. Do not wrap the whole app.
+18. PixelTransition: sparingly. Use it for special reveals: the achievement badge reveal (locked state to unlocked art) and the weekly/monthly report "unwrap" reveal. Use trigger click or the controlled active prop, pixelColor from the palette, gridSize about 10–14, animationStepDuration under 0.5s, once true. Never for ordinary route transitions.
+19. MagicBento: the Analytics and Insights layout. Use custom items with the content/visual props to compose the bento (hero score, streaks, trends, weekday pattern, category split) rather than the default demo cards. theme bound to app theme, glowColor set to the sage accent, enableBorderGlow on, enableSpotlight on desktop only, enableStars and enableTilt off, enableMagnetism off, clickEffect on, intro on once. Real chart components mount inside the cards.
+20. Dock: the bottom navigation with five items (Home, History, Analytics, AI Coach, Settings). Use Lucide-compatible icon nodes in items[].icon with glyph sizing at 1em, position bottom, active true on the current route (shows the indicator dot), tiles on, labels on. On touch devices set magnification equal to baseItemSize (no magnification), bounce off, autoHide off and keep tap targets at least 48px; on desktop enable gentle magnification (about 64–68), bounce on. The Dock sits inside a positioned container pinned to the viewport bottom with safe-area-inset-bottom padding. Optional context menus can offer shortcuts like "Add habit" on Home. Navigation must also remain keyboard accessible (Dock supports arrow keys; ensure focus order and aria-current are correct).
+
+8.4 Restraint rules
+
+Never animate everything. Each screen should have at most one hero text effect, one featured motion element and at most one background effect. Do not stack GradientText, ShinyText and BlurText on the same heading. All motion should be subtle, natural, and purposeful; if an effect does not clarify state or add elegance, remove it. Test on a throttled mid-range Android profile; keep interactions at a steady 60fps and Largest Contentful Paint under 2.5s on mobile. Lazy-load background components (React.lazy plus Suspense with a static fallback).
+
+8.5 Accessibility for motion
+
+All animated text must retain the real text content for screen readers (components already add sr-only copies; verify). Do not trap focus in animated overlays. No flashing above 3 flashes per second. Decorative canvases get aria-hidden. The reduced-motion setting must make the app fully usable and attractive with static backgrounds (soft gradients) and no entrance animations.
+
+8.6 Haptics
+
+Where supported (navigator.vibrate), a 10ms tick on completing a habit and a short pattern on milestones, respecting the haptics setting. Feature-detect and never error.
+
+8.7 Loading and transitions
+
+Use skeleton loaders (cream blocks with a very soft shimmer, no shimmer in reduced-motion) for every data-dependent region. Route transitions: FadeContent plus a 150–200ms crossfade; avoid slide transitions that cause layout shift.
+
+8.8 Celebrations (keep mature)
+All habits done today: a gentle ring completion pulse, CountUp to 100, a one-line message, and optionally one tiny ClickSpark burst from the ring. No confetti.
+Streak milestones and achievements: a refined dialog with the badge (PixelTransition reveal), ShinyText name, StarBorder frame for major ones, low-density Particles on the dedicated milestone screen only, ClickSpark on the "Nice" button. Dismissible with Escape and a visible close button.
+9. NAVIGATION AND LAYOUT
+Five sections: HOME, HISTORY, ANALYTICS, AI COACH, SETTINGS. Routes with deep links and correct back-button behavior; preserve scroll position per tab.
+Mobile: bottom Dock navigation with safe-area padding; content has bottom padding equal to the dock height plus 16px so nothing hides behind it. Large screens: keep the Dock centered at the bottom (macOS style) or switch to a left rail Dock (position left) on wide desktops; choose one and keep it consistent.
+A top bar shows the section title (BlurText) and contextual actions. The "Add habit" action is available from Home at all sizes.
+10. NOTIFICATIONS AND REMINDERS
+Use real APIs only: the Notifications API with a service worker (showNotification), and the Notification Triggers or Periodic Background Sync where supported. Because browser support for scheduled background notifications is inconsistent, design honestly: schedule while the app/PWA is running, re-evaluate on visibility and app open, and clearly state platform limits in Settings. Do not claim guaranteed delivery.
+Per-habit reminders (time, weekdays) plus an optional daily summary reminder. Notification text uses the habit name; actions: "Mark done" (handled by the service worker writing to IndexedDB) and "Snooze 15 min".
+Show permission state (default, granted, denied) with correct guidance for denied. Provide a working "send test notification" action. Disabling a reminder cancels it.
+If notifications are unsupported (some iOS contexts), hide controls and explain, rather than showing dead buttons.
+11. DATA MANAGEMENT
+Export: full JSON (versioned schema, includes habits, versions, records, categories, settings except secrets, achievements) and CSV of day records. Filenames include the date.
+Import/restore: validate against the schema, show a preview (counts, date range), offer Merge or Replace, require confirmation for Replace, and automatically create a safety backup before applying. Reject malformed files with a clear message.
+Automatic local snapshots: keep the last 7 daily snapshots in IndexedDB with a restore list.
+"Cloud backup": implement as an optional, clearly-labelled integration point (for example export to a file/share sheet, or a pluggable repository interface for a backend). Do not fake cloud sync. If a backend is not part of this build, say so in the UI and keep the file-based backup fully working.
+Privacy: all data stays on the device by default. State this plainly in Settings. API keys are stored locally, never logged, and masked in the UI. Sanitize all user text before rendering (React escapes by default; never use dangerouslySetInnerHTML for user content).
+12. RESPONSIVE REQUIREMENTS
+Breakpoints: 360 (minimum supported), 390, 768, 1024, 1280. No horizontal overflow at any width from 320 up; verify with an automated check.
+Touch targets at least 44×44px. Body text at least 15px on mobile. Respect safe areas (env(safe-area-inset-*)), dynamic viewport units (dvh), and the on-screen keyboard (sheets must remain usable when the keyboard opens).
+Charts resize with their container, keep legible labels, and simplify (fewer ticks, abbreviated labels) on small screens. Calendar cells stay tappable at 360px.
+Tablet and desktop use multi-column compositions (Home: checklist plus progress sidebar; Analytics: bento), never merely a stretched mobile layout.
+Smooth scrolling with overscroll containment inside sheets; no scroll-jank from large blurs (avoid backdrop-filter on large surfaces on low-end devices, use solid fallbacks).
+13. ACCESSIBILITY
+
+Semantic landmarks, one h1 per route, labelled controls, visible focus rings using the accent at 2px with offset, full keyboard operation (including drag-reorder alternatives and calendar arrow navigation), focus trapping and restoration in dialogs and sheets, aria-live regions for completion and undo toasts, aria-current on navigation, sufficient contrast, no color-only status, and reduced-motion support. Run an automated axe audit and fix all serious violations.
+
+14. PERFORMANCE AND RELIABILITY
+
+Code-split by route; lazy-load GSAP-dependent and WebGL components; memoize expensive derived data (scores, streaks) with invalidation on writes; compute heavy aggregations incrementally or in a worker if the dataset exceeds a few thousand records; debounce writes; use transactions for multi-record operations; keep bundle size reasonable and report it. Handle quota errors, corrupted records, and private-mode failures of IndexedDB with a visible, recoverable error state (and an in-memory fallback with a warning). Add a global error boundary and per-feature boundaries.
+
+15. COPY AND TONE
+
+Calm, warm, concise, adult. No exclamation overload, no guilt-tripping. Examples: "Three left. You have time." "A quiet day is still a day." "Streak paused, not lost: unscheduled days don't count against you." All progress statements must be derived from real numbers.
+
+16. QUALITY ASSURANCE (REQUIRED BEFORE DELIVERY)
+
+Write and run tests, then manually verify each of these:
+
+Schedule logic: daily, weekdays, N per week, every N days, monthly, paused, before-start and after-end days, DST transitions, week-start variations, leap day.
+Scoring: zero-eligible days excluded, windows (7/30/90/all) correct, paused habits excluded, flexible weekly capped at 100%, rounding consistent with the displayed formula text.
+Streaks: bridging of unscheduled and paused days, threshold setting, backfilling a missed day extends the streak correctly, deleting a record shortens it correctly.
+History integrity: rename, re-schedule, pause and delete a habit, then confirm all past day views, scores and the heatmap are unchanged.
+Timezone: change timezone and rollover hour, cross midnight with the app open, confirm Today updates and no duplicate or lost records.
+CRUD and flows: create, edit, complete, undo, skip, reorder (touch and keyboard), pause, resume, delete (both options), category create/rename/delete.
+Persistence: reload, close and reopen, offline use, PWA install, export then wipe then import yields identical analytics.
+Notifications: permission states, test notification, reminder creation, cancellation, notification actions.
+Coach: insights hide when data is insufficient; with no AI configured only statistical content appears; with invalid key an error state appears and statistics remain.
+Animations: every ReactBits component in Section 8.3 is present and works; reduced-motion on/off; background effects pause off-screen; no more than two WebGL contexts; no console errors; touch devices never depend on hover.
+Responsive: 320, 360, 390, 768, 1024, 1440 widths; landscape phones; keyboard-open sheets; dock never overlaps content.
+Accessibility and performance: axe audit, keyboard-only walkthrough, Lighthouse mobile (aim for 90+ performance, 100 accessibility), 60fps scrolling on throttled CPU.
+Click through every button, toggle and link in the app. Remove or implement anything that does nothing. There must be no placeholder text, no lorem ipsum, no fake sample statistics in a real user's account. An optional, clearly labelled "Load demo data" in Settings is allowed and must be removable in one tap.
+17. BUILD ORDER
+Restate the product to yourself, confirm the stack, scaffold the project, and install dependencies.
+Establish the design system: tokens, Tailwind config, fonts, base components (Button, Card, Sheet, Dialog, Toast, Input, Select, Segmented, Checkbox, Tabs, Skeleton, EmptyState, ErrorState), and the light/dark theme switch.
+Build the data layer: schema, migrations, repositories, version snapshots, date utilities, schedule engine, scoring and streak engines, with unit tests passing before any UI depends on them.
+Build the app shell: routing, Dock navigation, safe areas, providers, motion preference hook.
+Implement features in this order: Habit editor and manager, Home checklist, History, Analytics, Achievements, AI Coach, Settings and data management, Notifications, Onboarding.
+Copy in the ReactBits components, build the wrapper layer, and integrate every component per Section 8.3, one at a time, testing performance on a throttled device after each background effect.
+Add loading, empty and error states everywhere. Add PWA support.
+Run the full QA checklist, fix everything found, and re-run.
+Deliver a polished, working application with a short README covering setup, scripts, architecture, the scoring formula, data model and known platform limitations (notifications, cloud backup).

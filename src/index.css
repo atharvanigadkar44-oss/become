@@ -1,0 +1,190 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #F7F6F0;
+  --bg-soft: #EFEDE4;
+  --card: #FFFFFF;
+  --accent: #879B83;
+  --accent-deep: #596B54;
+  --accent-soft: #B3C1AF;
+  --text: #252A26;
+  --text-muted: #5C655D;
+  --border: #E5E3D9;
+  --warning: #9C7E40;
+  --danger: #A65349;
+  --shadow-card: 0 1px 2px rgba(37, 42, 38, 0.04), 0 8px 24px -12px rgba(37, 42, 38, 0.1);
+  --font-display: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-body: 'DM Sans', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+
+.dark {
+  --bg: #111713;
+  --bg-soft: #161E19;
+  --card: #1B241E;
+  --accent: #91AD91;
+  --accent-deep: #A9C4A9;
+  --accent-soft: #3B4C3F;
+  --text: #F0F3ED;
+  --text-muted: #A1ADA2;
+  --border: #26332B;
+  --warning: #C9A968;
+  --danger: #D17B70;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-body);
+    font-size: 15px;
+    line-height: 1.45;
+    overflow-x: hidden;
+    transition: background-color 200ms ease, color 200ms ease, border-color 200ms ease;
+  }
+
+  @media (min-width: 768px) {
+    body {
+      font-size: 16px;
+    }
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--accent-deep);
+    outline-offset: 2px;
+  }
+}
+
+.theme-transition,
+.theme-transition * {
+  transition-property: background-color, border-color, color, fill, stroke;
+  transition-duration: 200ms;
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+.becoming-card {
+  background-color: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-card);
+}
+
+.becoming-tile {
+  background-color: var(--bg-soft);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+@keyframes skeleton-shimmer {
+  0% { opacity: 0.55; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.55; }
+}
+
+.becoming-skeleton {
+  background-color: var(--bg-soft);
+  border-radius: 12px;
+  animation: skeleton-shimmer 1.8s ease-in-out infinite;
+}
+
+.reduced-motion .becoming-skeleton {
+  animation: none;
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+/* ReactBits integration overrides preserving single-elevation design tokens */
+.becoming-star-card.star-border {
+  display: block;
+  width: 100%;
+  padding: 0;
+  text-align: left;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+.becoming-habit-list .animated-list__viewport {
+  padding: 2px 0;
+  overflow: visible;
+}
+
+.becoming-habit-list .animated-list__item {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 14px;
+}
+
+.becoming-habit-list .animated-list__item:hover,
+.becoming-habit-list .animated-list__item[data-selected]:not(:active),
+.becoming-habit-list .animated-list__item:active {
+  filter: none;
+}
+
+.becoming-habit-list .animated-list__rim,
+.becoming-habit-list .animated-list__indicator {
+  display: none;
+}
+
+.becoming-bento {
+  grid-auto-rows: minmax(192px, auto) !important;
+}
+
+.becoming-bento .magic-bento__card {
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  --mb-surface: var(--card);
+  --mb-edge: var(--border);
+  --mb-highlight: transparent;
+  --mb-shadow: var(--shadow-card);
+  --mb-ink: var(--text);
+  --mb-muted: var(--text-muted);
+}
+
+.becoming-bento .magic-bento__content {
+  padding: 0;
+}
+
